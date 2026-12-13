@@ -10,6 +10,14 @@
 
 set -eu
 
+# If the compose service supplies a command, run it. Without this the image's
+# ENTRYPOINT swallows `command:` and every app-specific service would idle
+# instead of starting its app (running this script with no command still gives
+# the base-image behaviour below).
+if [ "$#" -gt 0 ]; then
+  exec "$@"
+fi
+
 if [ -f /var/www/server.js ]; then
   echo "==> node: found /var/www/server.js — starting it"
   exec node /var/www/server.js "$@"
