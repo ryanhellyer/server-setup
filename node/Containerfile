@@ -6,10 +6,22 @@
 # (server/server.ts, no build step) and uses `import.meta.main`, both of which
 # need Node >= 24.2. Older 22.x releases fail to start the app.
 #
+# The build toolchain is deliberate: `npm ci` has to compile better-sqlite3
+# (a dependency, used only by the app's tests) because there is no prebuilt
+# binary for Node 24, and node-gyp needs python3 + make + g++. Without it every
+# deploy stops at `npm ci`. ~200 MB, and it never runs at runtime.
+#
 # The entrypoint runs /var/www/server.js if present, otherwise idles — so the
 # base container stays up (and does not crash-loop) when no app is deployed yet.
 
 FROM docker.io/node:24-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        build-essential \
+        python3 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /var/www
 
