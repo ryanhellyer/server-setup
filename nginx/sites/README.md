@@ -6,7 +6,8 @@ block's maps (root, log path, etc.).
 
 | Block file                     | Hosts it serves                                                   |
 |--------------------------------|-------------------------------------------------------------------|
-| `conf.d/php-site.conf`         | gpx, ryan, kartastrophecup.de, spam-destroyer.com, german, cvs, ai, instantattend.com |
+| `conf.d/php-site.conf`         | gpx, ryan, kartastrophecup.de, german, cvs, ai, instantattend.com |
+| `conf.d/spam-destroyer.conf`   | spam-destroyer.com (Node app, proxied to the `spam-destroyer` container) |
 | `conf.d/wordpress-multisite.conf` | all pressabl WordPress Multisite subdomains (wp-* paths behind Authelia) |
 | `conf.d/secure-site.conf`      | secure.hellyer.kiwi (Authelia)                                    |
 | `conf.d/static-site.conf`      | chocolate, julia, stuff, mum                                      |

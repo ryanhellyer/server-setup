@@ -63,6 +63,38 @@ services:
     networks: [web]
     restart: unless-stopped
 
+  # Spam Destroyer (spam-destroyer.com) — Hapi + Vue app, proxied by nginx
+  # (nginx/conf.d/spam-destroyer.conf). Reuses the node image above and runs
+  # from ~/www/spam-destroyer-node, bind-mounted at /var/www.
+  #
+  # `backend` is required: the app talks to mariadb and valkey by container
+  # name, and both are only on the backend network. `web` is required for
+  # nginx to reach it. No ports are published — nginx is the only entry point.
+  #
+  # The app reads its own .env from its working directory via Node's
+  # --env-file-if-exists, so secrets never appear in a command line. The guard
+  # keeps the container alive (idling) until the app has been uploaded, rather
+  # than crash-looping on a missing directory or entry file.
+  #
+  # The command below is package.json's `start` script expanded by hand: Node
+  # runs directly (not via npm), so podman's SIGTERM reaches the app instead of
+  # an npm wrapper.
+  spam-destroyer:
+    build: ./node
+    image: localhost/server-setup_node:latest
+    container_name: spam-destroyer
+    volumes:
+      - ${WWW_ROOT:-/home/ryan/www}:/var/www
+    networks: [web, backend]
+    command:
+      - sh
+      - -c
+      - |
+        cd /var/www/spam-destroyer-node 2>/dev/null || exec sleep infinity
+        [ -f server/server.ts ] || exec sleep infinity
+        exec node --env-file-if-exists=.env server/server.ts
+    restart: unless-stopped
+
   # Open WebUI (chat.hellyer.kiwi) — its own container, proxied by nginx.
   # The host data dir IS the container's /app/backend/data (SQLite + uploads).
   # scripts/provision-openwebui.sh restores it from the Hetzner snapshot.

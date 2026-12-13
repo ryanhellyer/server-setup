@@ -87,8 +87,6 @@ http {
 	# Map domains to their platform type.
 	map $http_host $platform_type {
 		ryan.hellyer.kiwi      "laravel";
-		spam-destroyer.com     "laravel";
-		spam-destroyer.hellyer.kiwi "laravel";
 		health.hellyer.kiwi    "laravel";
 		default                "wordpress";
 	}
@@ -105,7 +103,6 @@ http {
 
 	# Bypass cache for known logged-in session cookies.
 	map $http_cookie $skip_cache_logged_in {
-		"~*spam-annihilator-session" 1;
 		"~*kartastrophe-cup-session" 1;
 		default 0;
 	}

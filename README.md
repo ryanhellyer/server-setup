@@ -214,7 +214,7 @@ sudo bash scripts/install-login-help.sh --remove   # remove it + restore Ubuntu'
   up to 30 min staggered). It:
   * pulls the upstream images
     (`mariadb`/`valkey`/`open-webui`/`goatcounter`/`syncthing`/`authelia`/`certbot`)
-    **and** the base images used by local builds (`ubuntu:24.04`, `node:22-slim`);
+    **and** the base images used by local builds (`ubuntu:24.04`, `node:24-slim`);
   * re-renders the configs from their templates;
   * rebuilds `php`/`nginx`/`node`/`mailrelay` with `--no-cache`, so
     `apt-get update && install` really runs and container OS packages (including

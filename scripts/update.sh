@@ -12,7 +12,7 @@
 #      containers (`--force-recreate`) and the weekly job has a long timeout;
 #   2. pulls the upstream images (mariadb / valkey / open-webui / goatcounter /
 #      syncthing / authelia / certbot) AND the base images used by the local
-#      builds (ubuntu:24.04, node:22-slim) by their tags;
+#      builds (ubuntu:24.04, node:24-slim) by their tags;
 #   3. re-renders the configs from their .template files (a file update may
 #      have changed them);
 #   4. rebuilds the locally-built images (php / nginx / node / mailrelay) with
@@ -89,7 +89,7 @@ UPSTREAM=(
   docker.io/certbot/certbot:latest
   # bases for the locally-built images
   docker.io/ubuntu:24.04
-  docker.io/node:22-slim
+  docker.io/node:24-slim
   docker.io/python:3.12-slim
 )
 for img in "${UPSTREAM[@]}"; do
