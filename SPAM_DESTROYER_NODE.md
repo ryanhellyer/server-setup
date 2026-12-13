@@ -210,7 +210,14 @@ Then render the configs, rebuild the node image and recreate the containers:
 ```bash
 sudo bash scripts/render-config.sh
 sudo podman compose build node spam-destroyer
-sudo podman compose up -d --force-recreate node spam-destroyer
+
+# nginx `depends_on: node`, so the node container can only be replaced together
+# with its dependents (podman refuses otherwise). Recreate the app too: the
+# image tag does not change, so `up -d` alone would leave the old container.
+sudo podman rm -f --depend node
+sudo podman rm -f spam-destroyer
+sudo podman compose up -d node spam-destroyer nginx
+
 sudo podman exec node node -v                       # must be v24.x
 sudo podman ps --format '{{.Names}}  {{.Status}}' | grep -E 'node|spam'
 ```
@@ -258,21 +265,16 @@ ls -d /home/ryan/www/spam-destroyer-node/dist/assets
 ls /home/ryan/www/spam-destroyer-node/public/style.css
 ```
 
-If `npm ci` fails building `better-sqlite3` (no prebuilt binary for this
-platform), the node image needs the compiler toolchain it does not ship. That is
-a one-line change to `node/Containerfile`:
+If `npm ci` fails building `better-sqlite3`, the node image is missing the
+compiler toolchain. `node/Containerfile` ships `python3` + `build-essential`
+for exactly this (there is no prebuilt binary for Node 24, and production never
+loads the module — it is only used by the app's tests). Rebuild and recreate:
 
-```diff
--RUN chmod +x /usr/local/bin/entrypoint.sh
-+RUN apt-get update && apt-get install -y --no-install-recommends \
-+        build-essential python3 \
-+    && apt-get clean && rm -rf /var/lib/apt/lists/* \
-+    && chmod +x /usr/local/bin/entrypoint.sh
+```bash
+sudo podman compose build node spam-destroyer
+sudo podman rm -f --depend node && sudo podman rm -f spam-destroyer
+sudo podman compose up -d node spam-destroyer nginx
 ```
-
-then rebuild (`sudo podman compose build node spam-destroyer && sudo podman
-compose up -d --force-recreate node`). Production never loads the module, so
-this only affects the image size.
 
 ---
 
