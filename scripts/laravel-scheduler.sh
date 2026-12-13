@@ -9,9 +9,11 @@
 # executed inside the php-fpm container as www-data, in the site's own
 # directory, so it uses the container's PHP + the site's real DB/cache config.
 #
-# Sites come from .env (space-separated), defaulting to the sites that had a
-# per-minute scheduler on the legacy server:
-#   LARAVEL_SCHEDULER_SITES="spam-destroyer.com kartastrophecup.de"
+# Sites come from .env (space-separated), defaulting to the site that still has
+# a Laravel scheduler here. spam-destroyer.com used to be in this list; it is a
+# Node app now, so its analytics sync runs from scripts/spam-destroyer-sync.sh
+# (server-spam-sync.timer) instead.
+#   LARAVEL_SCHEDULER_SITES="kartastrophecup.de"
 # Set LARAVEL_SCHEDULER_SITES="" (empty) to disable the job entirely.
 #
 # Scheduled every minute by scripts/install-systemd.sh (server-scheduler.timer).
@@ -27,8 +29,8 @@ WWW_ROOT="$(resolve_www_root)"
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[!!]\033[0m %s\n' "$*"; }
 
-# Default keeps the legacy behaviour (same two sites as the old crontab).
-SITES="${LARAVEL_SCHEDULER_SITES-spam-destroyer.com kartastrophecup.de}"
+# Default keeps the legacy behaviour for the Laravel site that is left.
+SITES="${LARAVEL_SCHEDULER_SITES-kartastrophecup.de}"
 [ -n "$SITES" ] || { say "LARAVEL_SCHEDULER_SITES is empty — scheduler disabled."; exit 0; }
 
 LOG_DIR=/var/log/server-setup

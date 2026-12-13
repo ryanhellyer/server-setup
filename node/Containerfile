@@ -1,14 +1,15 @@
-# Node.js container — base image only.
-# Node apps (chat.hellyer.kiwi currently) are bind-mounted from /var/www.
+# Node.js container — base image for the stack's Node apps.
+# Apps are bind-mounted from /var/www; each runs as its own compose service
+# with its own command (see `node` and `spam-destroyer` in compose.yaml).
 #
-# chat.hellyer.kiwi runs on port 3000 (see the node-app upstream in nginx.conf).
-# To run a different app, override the command in compose.yaml, e.g.:
-#   command: ["node", "/var/www/myapp/server.js"]
+# Node 24 is required by spam-destroyer.com: it executes TypeScript directly
+# (server/server.ts, no build step) and uses `import.meta.main`, both of which
+# need Node >= 24.2. Older 22.x releases fail to start the app.
 #
 # The entrypoint runs /var/www/server.js if present, otherwise idles — so the
 # base container stays up (and does not crash-loop) when no app is deployed yet.
 
-FROM docker.io/node:22-slim
+FROM docker.io/node:24-slim
 
 WORKDIR /var/www
 

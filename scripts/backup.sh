@@ -85,7 +85,10 @@ if [ "$DO_DB" = 1 ]; then
       warn "mariadb (${CONTAINER_MARIADB}) is not running — skipping DB dumps."
     else
       log "dumping databases -> $SRC_MARIADBS"
-      run install -d -m 775 -o "$ADMIN_USER" -g "$ADMIN_GROUP" "$SRC_MARIADBS"
+      # $SRC_MARIADBS may be an sshfs mount (uid/gid fixed by the mount options),
+      # where root cannot chown. Do not pass -o/-g: a failed chown under `set -e`
+      # would abort the whole backup before any dump or snapshot.
+      run install -d -m 775 "$SRC_MARIADBS"
       for db in $(db_list); do
         [ -n "$db" ] || continue
         if [ "$DRY" = 1 ]; then

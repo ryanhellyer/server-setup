@@ -242,6 +242,16 @@ write_job "server-scheduler" \
   "run artisan schedule:run for each Laravel site" \
    "*-*-* *:*:00" "0"
 
+# Spam Destroyer analytics sync: every 15 minutes. The script no-ops unless the
+# Node app is deployed there and holds an flock, so a slow sync never overlaps.
+# (The old Laravel scheduler used to drain this site's counters; that stops
+# with the cutover — see scripts/spam-destroyer-sync.sh.)
+write_job "server-spam-sync" \
+  "server-setup Spam Destroyer analytics sync" \
+  "/bin/bash $PWD/scripts/spam-destroyer-sync.sh" \
+  "fold Spam Destroyer's Redis analytics into MariaDB" \
+  "*-*-* *:0/15:00" "2m"
+
 # WordPress multisite catch-up cron: run all due WP-Cron events every 10 min
 # (a full pass over ~26 sites can take longer than a minute, so a tighter
 # interval would just run back-to-back).
@@ -285,9 +295,9 @@ WantedBy=multi-user.target
 EOF
 done
 
-echo "==> Enabling scheduled jobs (nightly backup + TLS renewal + weekly update + hourly log rotation + daily getmail + minute scheduler/wpcron)"
+echo "==> Enabling scheduled jobs (nightly backup + TLS renewal + weekly update + hourly log rotation + daily getmail + minute scheduler/wpcron + 15-minute Spam Destroyer sync)"
 systemctl daemon-reload
-systemctl enable --now server-backup.timer certbot-renew.timer server-update.timer server-logs.timer server-getmail.timer server-scheduler.timer server-wpcron.timer
+systemctl enable --now server-backup.timer certbot-renew.timer server-update.timer server-logs.timer server-getmail.timer server-scheduler.timer server-wpcron.timer server-spam-sync.timer
 for site in $QUEUE_SITES; do
   dir="$(apply_rename "$site")"; [ -n "$dir" ] || dir="$site"
   unit="server-queue-worker-${dir//[^A-Za-z0-9]/-}.service"
@@ -298,5 +308,5 @@ echo
 echo "Systemd units installed and enabled. The stack will start at boot:"
 echo "  systemctl status $STACK_UNIT"
 echo "Scheduled jobs (timers):"
-echo "  systemctl list-timers 'server-backup.timer' 'certbot-renew.timer' 'server-update.timer' 'server-logs.timer' 'server-getmail.timer' 'server-scheduler.timer' 'server-wpcron.timer'"
+echo "  systemctl list-timers 'server-backup.timer' 'certbot-renew.timer' 'server-update.timer' 'server-logs.timer' 'server-getmail.timer' 'server-scheduler.timer' 'server-wpcron.timer' 'server-spam-sync.timer'"
 [ -n "$QUEUE_SITES" ] && echo "Queue workers (services): systemctl list-units 'server-queue-worker-*.service'"

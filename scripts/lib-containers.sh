@@ -7,9 +7,9 @@
 #   source scripts/lib-containers.sh
 #
 # Keep the names in sync with compose.yaml (the deployment source of truth —
-# services: nginx / php (container_name: php-fpm) / node / mariadb / valkey /
-# openrouter-images / open-webui / goatcounter / syncthing / authelia /
-# mailrelay).
+# services: nginx / php (container_name: php-fpm) / node / spam-destroyer /
+# mariadb / valkey / openrouter-images / open-webui / goatcounter / syncthing /
+# authelia / mailrelay).
 # =============================================================================
 
 # ---- canonical container names (must match compose.yaml) ----
@@ -19,6 +19,7 @@ CONTAINER_MARIADB="mariadb"
 CONTAINER_VALKEY="valkey"
 CONTAINER_AUTHELIA_VALKEY="authelia-valkey"
 CONTAINER_NODE="node"
+CONTAINER_SPAM_DESTROYER="spam-destroyer"
 CONTAINER_OPENROUTER_IMAGES="openrouter-images"
 CONTAINER_OPENWEBUI="open-webui"
 CONTAINER_GOATCOUNTER="goatcounter"
@@ -34,6 +35,7 @@ ALL_CONTAINERS=(
   "$CONTAINER_VALKEY"
   "$CONTAINER_AUTHELIA_VALKEY"
   "$CONTAINER_NODE"
+  "$CONTAINER_SPAM_DESTROYER"
   "$CONTAINER_OPENROUTER_IMAGES"
   "$CONTAINER_OPENWEBUI"
   "$CONTAINER_GOATCOUNTER"
