@@ -7,7 +7,7 @@ rollback.
 
 **Scope:** the stack config for the Node app lives in this repo (`compose.yaml`,
 `nginx/conf.d/`, `scripts/`) on branch `spam-destroyer-node`. The app itself is
-uploaded separately to `/home/ryan/www/spam-destroyer-node`. Nothing on
+uploaded separately to `/home/ryan/www/spam-destroyer.com`. Nothing on
 production changes until the steps below are run.
 
 > The `SERVER.md` written by the other LLM assumes a bare-metal server (host
@@ -20,7 +20,7 @@ production changes until the steps below are run.
 
 | Thing | Value on this server |
 |---|---|
-| App directory | `/home/ryan/www/spam-destroyer-node` (host) → `/var/www/spam-destroyer-node` (containers) |
+| App directory | `/home/ryan/www/spam-destroyer.com` (host) → `/var/www/spam-destroyer.com` (containers) |
 | App container | compose service `spam-destroyer`, from the shared `node` image |
 | Start command | `node --env-file-if-exists=.env server/server.ts` (package.json's `start`, without npm) |
 | Node version | 24 (`node/Containerfile`) — the app runs `.ts` directly and uses `import.meta.main` |
@@ -31,7 +31,20 @@ production changes until the steps below are run.
 | Analytics sync | `scripts/spam-destroyer-sync.sh` via `server-spam-sync.timer`, every 15 min |
 | TLS | the existing `pressabl` certificate (it already covers the domain) |
 | Port 80 | already handled by `conf.d/http-redirect.conf` (catch-all redirect) |
-| PHP app | untouched at `/home/ryan/www/spam-destroyer.com` — rollback |
+| PHP app | untouched at `/home/ryan/www/spam-destroyer.com.OLD` — rollback |
+
+**Directory layout:** the Node app runs from `~/www/spam-destroyer.com`; the
+old PHP app is parked at `~/www/spam-destroyer.com.OLD` (its vhost no longer
+points there). If the app is still at the old `~/www/spam-destroyer-node` path:
+
+```bash
+cd /home/ryan/www
+sudo mv spam-destroyer.com spam-destroyer.com.OLD          # only if PHP is still here
+sudo mv spam-destroyer-node spam-destroyer.com
+sudo bash ~/server-setup/scripts/fix-perms.sh /home/ryan/www/spam-destroyer.com
+```
+
+Then refresh the stack config (step 4) and recreate the app container.
 
 Rules: never run `npm run seed` in production, never enable TypeORM
 `synchronize`, never flush Redis DB 0, never print the contents of either
@@ -75,15 +88,15 @@ rsync -avz \
   --exclude='.git/' --exclude='.env' --exclude='node_modules/' \
   --exclude='dist/' --exclude='data/' \
   --exclude='test-results/' --exclude='playwright-report/' \
-  ./ ryan@hellyer.kiwi:/home/ryan/www/spam-destroyer-node/
+  ./ ryan@hellyer.kiwi:/home/ryan/www/spam-destroyer.com/
 ```
 
 If it arrives as a tarball instead:
 
 ```bash
-ssh ryan@hellyer.kiwi 'mkdir -p /home/ryan/www/spam-destroyer-node'
+ssh ryan@hellyer.kiwi 'mkdir -p /home/ryan/www/spam-destroyer.com'
 tar -C /path/to/app -czf - . | ssh ryan@hellyer.kiwi \
-  'tar -C /home/ryan/www/spam-destroyer-node -xzf -'
+  'tar -C /home/ryan/www/spam-destroyer.com -xzf -'
 ```
 
 The deployment relies on these scripts, which this app has:
@@ -104,8 +117,8 @@ install cannot find a prebuilt binary.
 
 ## 3. The app's `.env`
 
-Create `/home/ryan/www/spam-destroyer-node/.env` (mode 600). Values come from
-the PHP app's `.env` (`~/www/spam-destroyer.com/.env`) — **open both in an
+Create `/home/ryan/www/spam-destroyer.com/.env` (mode 600). Values come from
+the PHP app's `.env` (`~/www/spam-destroyer.com.OLD/.env`) — **open both in an
 editor and copy across; never `cat` or paste the secrets into a chat/log.**
 
 The parts that differ from `SERVER.md` are the hosts: containers talk to each
@@ -150,21 +163,21 @@ Generate the hash (runs inside the node container, so no host Node needed):
 
 ```bash
 cd ~/server-setup
-sudo podman exec -u 0 -w /var/www/spam-destroyer-node node \
+sudo podman exec -u 0 -w /var/www/spam-destroyer.com node \
   npm run --silent password:hash -- 'the-password'
 ```
 
 If that script prompts instead of taking the argument, run it attached:
 
 ```bash
-sudo podman exec -it -u 0 -w /var/www/spam-destroyer-node node npm run password:hash
+sudo podman exec -it -u 0 -w /var/www/spam-destroyer.com node npm run password:hash
 ```
 
 Paste the printed `$2b$...` into `.env` with an editor, then:
 
 ```bash
-sudo chown ryan:www-data /home/ryan/www/spam-destroyer-node/.env
-sudo chmod 600 /home/ryan/www/spam-destroyer-node/.env
+sudo chown ryan:www-data /home/ryan/www/spam-destroyer.com/.env
+sudo chmod 600 /home/ryan/www/spam-destroyer.com/.env
 ```
 
 `HOST=0.0.0.0` matters: with `127.0.0.1` nginx (a different container) cannot
@@ -244,7 +257,7 @@ the node container with the app bind-mounted, then fixes permissions. Run it
 
 ```bash
 cd ~/server-setup
-sudo bash scripts/build-assets.sh --force spam-destroyer-node
+sudo bash scripts/build-assets.sh --force spam-destroyer.com
 ```
 
 `--force` is required: the script normally only rebuilds when a Vite manifest
@@ -254,15 +267,15 @@ The script ends with `fix-perms.sh`, which opens files up to `664`; put the
 secret back:
 
 ```bash
-sudo chmod 600 /home/ryan/www/spam-destroyer-node/.env
+sudo chmod 600 /home/ryan/www/spam-destroyer.com/.env
 ```
 
 Check the output the nginx vhost expects:
 
 ```bash
-ls /home/ryan/www/spam-destroyer-node/dist/.vite/manifest.json
-ls -d /home/ryan/www/spam-destroyer-node/dist/assets
-ls /home/ryan/www/spam-destroyer-node/public/style.css
+ls /home/ryan/www/spam-destroyer.com/dist/.vite/manifest.json
+ls -d /home/ryan/www/spam-destroyer.com/dist/assets
+ls /home/ryan/www/spam-destroyer.com/public/style.css
 ```
 
 If `npm ci` fails building `better-sqlite3`, the node image is missing the
@@ -321,7 +334,7 @@ The PHP app buffers hits under `laravel-database-analytics:` in Redis DB 0 and
 only writes them to SQL when its sync runs. Fold them in while it still can:
 
 ```bash
-sudo podman exec -u www-data -w /var/www/spam-destroyer.com php-fpm \
+sudo podman exec -u www-data -w /var/www/spam-destroyer.com.OLD php-fpm \
   php artisan analytics:sync
 ```
 
@@ -425,19 +438,26 @@ cd ~/server-setup
 # 1. Fold the Node counters into SQL while the app is still up.
 sudo bash scripts/spam-destroyer-sync.sh
 
-# 2. Put the PHP vhost back and park the Node one.
-sudo mv nginx/conf.d/spam-destroyer.conf nginx/conf.d/spam-destroyer.conf.off
+# 2. Stop the app (leave it stopped; the container is harmless otherwise).
+sudo podman stop spam-destroyer
+
+# 3. Swap the directories back: PHP returns to the path its vhost expects and
+#    the Node app is parked under the old name.
+cd /home/ryan/www
+sudo mv spam-destroyer.com spam-destroyer-node
+sudo mv spam-destroyer.com.OLD spam-destroyer.com
+sudo bash ~/server-setup/scripts/fix-perms.sh /home/ryan/www/spam-destroyer.com
+
+# 4. Put the PHP vhost back and park the Node one.
+sudo mv ~/server-setup/nginx/conf.d/spam-destroyer.conf ~/server-setup/nginx/conf.d/spam-destroyer.conf.off
 sudo cp -a /home/ryan/backups/spam-destroyer-cutover/nginx_conf.d_php-site.conf.* \
-            nginx/conf.d/php-site.conf
+            ~/server-setup/nginx/conf.d/php-site.conf
 sudo cp -a /home/ryan/backups/spam-destroyer-cutover/nginx_nginx.conf.template.* \
-            nginx/nginx.conf.template
+            ~/server-setup/nginx/nginx.conf.template
 sudo bash scripts/render-config.sh
 sudo podman exec nginx nginx -t && sudo podman exec nginx nginx -s reload
 
-# 3. Stop the app (leave it stopped; the container is harmless otherwise).
-sudo podman stop spam-destroyer
-
-# 4. Restore the PHP scheduler entry and drop the Node timer.
+# 5. Restore the PHP scheduler entry and drop the Node timer.
 #    Edit .env:  LARAVEL_SCHEDULER_SITES="spam-destroyer.com kartastrophecup.de"
 sudo bash scripts/install-systemd.sh
 sudo systemctl disable --now server-spam-sync.timer
@@ -446,8 +466,9 @@ sudo systemctl disable --now server-spam-sync.timer
 The PHP site returns immediately. Only restore the database if something other
 than counters and `typeorm_migrations` changed — it should not.
 
-The reverse (retrying the cutover) is steps 4–11 again; the app and its `.env`
-stay in place.
+The reverse (retrying the cutover) is steps 4–11 again, after swapping the
+directories back (`spam-destroyer-node` → `spam-destroyer.com`, `.OLD` →
+`spam-destroyer.com.OLD`); the app and its `.env` stay in place.
 
 ---
 
@@ -456,12 +477,12 @@ stay in place.
 ```bash
 rsync -avz --delete --exclude='.env' --exclude='node_modules/' --exclude='dist/' \
   --exclude='.git/' --exclude='data/' \
-  ./ ryan@hellyer.kiwi:/home/ryan/www/spam-destroyer-node/
+  ./ ryan@hellyer.kiwi:/home/ryan/www/spam-destroyer.com/
 
 ssh ryan@hellyer.kiwi '
   cd ~/server-setup &&
-  sudo bash scripts/build-assets.sh --force spam-destroyer-node &&
-  sudo chmod 600 /home/ryan/www/spam-destroyer-node/.env &&
+  sudo bash scripts/build-assets.sh --force spam-destroyer.com &&
+  sudo chmod 600 /home/ryan/www/spam-destroyer.com/.env &&
   sudo podman restart spam-destroyer &&
   sleep 2 &&
   sudo podman exec spam-destroyer node -e "fetch(\"http://127.0.0.1:3000/up\").then(r=>console.log(r.status))"
@@ -487,7 +508,7 @@ then `sudo bash install/setup.sh` (refresh, quit with `0`) and
 | `DB_HOST=127.0.0.1` | `DB_HOST=mariadb` | MariaDB is a sibling container, not the host |
 | `REDIS_URL=redis://127.0.0.1:6379` | `redis://valkey:6379` | Same: Redis is the `valkey` container |
 | `/etc/nginx/sites-enabled/...`, `nginx -t`, `systemctl reload nginx` | `nginx/conf.d/*.conf` in the repo, `podman exec nginx nginx -t/-s reload` | nginx is a container with the repo bind-mounted |
-| `/home/ryan/www/spam-destroyer-node/public` as `root` | same path inside the container is `/var/www/spam-destroyer-node/public` | `~/www` is mounted at `/var/www` |
+| `/home/ryan/www/spam-destroyer.com/public` as `root` | same path inside the container is `/var/www/spam-destroyer.com/public` | `~/www` is mounted at `/var/www` |
 | host cron + `flock` | `server-spam-sync.timer` + `scripts/spam-destroyer-sync.sh` | The host uses systemd timers; `ryan` has no crontab |
 | `tar` backups to `~/backups` | `scripts/backup.sh` (off-site, versioned) | That is the stack's backup path |
 | `npm ci` on the host | `scripts/build-assets.sh` (node container) | No host Node |

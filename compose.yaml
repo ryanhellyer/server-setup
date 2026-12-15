@@ -65,7 +65,7 @@ services:
 
   # Spam Destroyer (spam-destroyer.com) — Hapi + Vue app, proxied by nginx
   # (nginx/conf.d/spam-destroyer.conf). Reuses the node image above and runs
-  # from ~/www/spam-destroyer-node, bind-mounted at /var/www.
+  # from ~/www/spam-destroyer.com, bind-mounted at /var/www.
   #
   # `backend` is required: the app talks to mariadb and valkey by container
   # name, and both are only on the backend network. `web` is required for
@@ -90,7 +90,7 @@ services:
       - sh
       - -c
       - |
-        cd /var/www/spam-destroyer-node 2>/dev/null || exec sleep infinity
+        cd /var/www/spam-destroyer.com 2>/dev/null || exec sleep infinity
         [ -f server/server.ts ] || exec sleep infinity
         exec node --env-file-if-exists=.env server/server.ts
     restart: unless-stopped

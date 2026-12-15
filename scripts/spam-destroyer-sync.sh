@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 [ -f .env ] && set -a && source .env && set +a
 source scripts/lib-containers.sh
 
-APP_DIR=spam-destroyer-node
+APP_DIR=spam-destroyer.com
 LOG_DIR=/var/log/server-setup
 mkdir -p "$LOG_DIR" 2>/dev/null || true
 LOG="$LOG_DIR/spam-destroyer-sync.log"

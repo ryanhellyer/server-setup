@@ -16,7 +16,7 @@ Read this before changing anything else.
 
 The app runs in a **Podman container** on a host with **no Node, no app-level
 systemd unit and no host nginx**. `deploy.sh` must upload to
-`/home/ryan/www/spam-destroyer-node`, build **inside** a container, and restart
+`/home/ryan/www/spam-destroyer.com`, build **inside** a container, and restart
 the **`spam-destroyer` container**. The systemd check must be deleted, not
 satisfied.
 
@@ -37,7 +37,7 @@ satisfied.
 | host cron + `flock` | systemd timer `server-spam-sync.timer` in the server-setup repo |
 | `npm ci` on the host | Build runs inside the `node` container |
 | `/etc/letsencrypt/live/<site>/…` | One shared cert: `/etc/letsencrypt/live/pressabl/` |
-| app at the repository root | App lives at `~/www/spam-destroyer-node` on the host (`/var/www/spam-destroyer-node` in containers) |
+| app at the repository root | App lives at `~/www/spam-destroyer.com` on the host (`/var/www/spam-destroyer.com` in containers) |
 
 **Delete `SERVER.md`** (or replace it with a one-line pointer to
 `SPAM_DESTROYER_NODE.md` in the `server-setup` repo). If it stays, the next
@@ -58,8 +58,8 @@ person will repeat this.
 
 Two rules follow from that:
 
-1. The Node app belongs in **`~/www/spam-destroyer-node`**. Never touch
-   `~/www/spam-destroyer.com` (PHP, rollback) or `spam-destroyer.com.OLD`.
+1. The Node app belongs in **`~/www/spam-destroyer.com`**. Never touch
+   `~/www/spam-destroyer.com.OLD` (PHP, rollback).
 2. The app repo owns **the app**. It must never contain or install nginx configs,
    systemd units, or cron entries. Those live in the `server-setup` repo.
 
@@ -76,9 +76,9 @@ order:
 |---|---|---|
 | 0. Preflight | `podman container exists spam-destroyer`, `test -f ~/server-setup/nginx/conf.d/spam-destroyer.conf` | Proves the stack side is deployed; fail with a pointer, not a systemd message |
 | 0b. Preflight | `podman exec node node -v` ≥ 24 | Build and runtime both need 24.2+ |
-| 1. Secrets | assert `~/www/spam-destroyer-node/.env` exists and `^HOST=0.0.0.0` | deploy.sh never writes secrets |
-| 2. Upload | `rsync --delete` into `~/www/spam-destroyer-node` (exclude `.env`, `node_modules`, `dist`, `data`, `.git`, test output) | |
-| 3. Build | `podman exec -u 0 -w /var/www/spam-destroyer-node node sh -lc 'npm ci && npm run build'` | No host Node; uses the idle Node 24 container |
+| 1. Secrets | assert `~/www/spam-destroyer.com/.env` exists and `^HOST=0.0.0.0` | deploy.sh never writes secrets |
+| 2. Upload | `rsync --delete` into `~/www/spam-destroyer.com` (exclude `.env`, `node_modules`, `dist`, `data`, `.git`, test output) | |
+| 3. Build | `podman exec -u 0 -w /var/www/spam-destroyer.com node sh -lc 'npm ci && npm run build'` | No host Node; uses the idle Node 24 container |
 | 4. Restart | `podman restart spam-destroyer` | `NODE_ENV=production` caches Handlebars templates |
 | 5. Health | `podman exec spam-destroyer node -e "fetch('http://127.0.0.1:3000/up')…"` must be 200 | Fail loudly, print `podman logs` |
 | 6. Nothing else | **do not** touch nginx, systemd, Redis or the PHP app | App redeploys need none of it |
@@ -99,7 +99,7 @@ Drop-in replacement for the current `deploy.sh` (adapt names/flags as needed):
 set -euo pipefail
 
 SERVER="${DEPLOY_SERVER:-ryan@hellyer.kiwi}"
-REMOTE_DIR="/home/ryan/www/spam-destroyer-node"   # container: /var/www/spam-destroyer-node
+REMOTE_DIR="/home/ryan/www/spam-destroyer.com"   # container: /var/www/spam-destroyer.com
 CONTAINER="spam-destroyer"
 BUILDER="node"                                    # idle Node base container (Node 24)
 STACK_DIR="/home/ryan/server-setup"
@@ -142,7 +142,7 @@ rsync -avz --delete \
 
 # ---- 3. build inside the container ----------------------------------------
 say "Installing dependencies and building ..."
-remote "sudo podman exec -u 0 -w /var/www/spam-destroyer-node $BUILDER sh -lc '
+remote "sudo podman exec -u 0 -w /var/www/spam-destroyer.com $BUILDER sh -lc '
   if [ -f package-lock.json ]; then npm ci --no-audit --no-fund || npm install --no-audit --no-fund;
   else npm install --no-audit --no-fund; fi && npm run build'"
 
@@ -174,7 +174,7 @@ Notes:
 ### 4.3 The server `.env` contract
 
 `deploy.sh` must not create or overwrite it. It must exist at
-`/home/ryan/www/spam-destroyer-node/.env`, mode `600`, with:
+`/home/ryan/www/spam-destroyer.com/.env`, mode `600`, with:
 
 | Variable | Value on this server | Why |
 |---|---|---|
@@ -234,7 +234,7 @@ These are cheap to verify and expensive to discover at cutover:
 - Do not create `spam-destroyer.service`, or any app-level systemd unit.
 - Do not install Node, nginx, PHP or cron entries on the host.
 - Do not publish port 3000.
-- Do not write into `~/www/spam-destroyer.com` or `…com.OLD`.
+- Do not write into `~/www/spam-destroyer.com.OLD` (the PHP rollback).
 - Do not run `npm run seed`, `migration:generate`, or any `synchronize`.
 - Do not `FLUSHDB`/`FLUSHALL` — Redis DB 0 holds other data.
 - Do not print, `cat`, or commit either `.env`.
